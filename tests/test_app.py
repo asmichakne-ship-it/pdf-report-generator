@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+from io import BytesIO
+
 import pytest
 from fastapi.testclient import TestClient
+from pypdf import PdfReader
 
 from app import database
 from app.main import app
@@ -15,7 +18,7 @@ def client(tmp_path, monkeypatch):
     reports_path = tmp_path / "reports"
     monkeypatch.setattr(database, "DATABASE_PATH", db_path)
     monkeypatch.setattr(database, "REPORTS_DIR", reports_path)
-    # Keep the PDF renderer's directory aligned with the isolated test directory.
+    # Keep the PDF renderer and API aligned with the isolated test directory.
     from app import pdf, main
     monkeypatch.setattr(pdf, "REPORTS_DIR", reports_path)
     monkeypatch.setattr(main, "REPORTS_DIR", reports_path)
@@ -47,6 +50,8 @@ def test_report_aggregations(client):
     assert len(data["top_products"]) <= 5
     assert len(data["daily"]) == 7
     assert len(data["product_breakdown"]) == 6
+    assert len(data["orders"]) == 200
+    assert {"id", "customer", "product", "amount", "created_at"} <= set(data["orders"][0])
 
 
 def test_create_reuse_force_and_download(client):
@@ -64,6 +69,18 @@ def test_create_reuse_force_and_download(client):
     assert download.status_code == 200
     assert download.headers["content-type"] == "application/pdf"
     assert download.content.startswith(b"%PDF")
+
+    # The report must be genuinely multi-page, and the long order table's
+    # column headings must repeat on every page occupied by that table.
+    pdf = PdfReader(BytesIO(download.content))
+    page_texts = [(page.extract_text() or "") for page in pdf.pages]
+    assert len(page_texts) >= 3
+    order_table_pages = [
+        text for text in page_texts
+        if "Order ID" in text or "All orders" in text
+    ]
+    assert len(order_table_pages) >= 2
+    assert all("Order ID" in text for text in order_table_pages)
 
     forced = client.post("/reports", json={"force": True})
     assert forced.status_code == 201
