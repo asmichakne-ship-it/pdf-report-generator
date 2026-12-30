@@ -102,7 +102,7 @@ The daily check protects against accidental duplicate work when a user double-cl
 
 ## Rendering and page breaks
 
-Playwright prints an HTML report to PDF with A4 pages, repeating table headers, and row-level page-break avoidance. The cover/summary and detailed breakdown are separated intentionally so the output is at least two pages. Generated PDFs and the database are local runtime artifacts and are excluded by `.gitignore`.
+Playwright prints an HTML report to PDF with A4 pages, repeating table headers, and row-level page-break avoidance. The summary, product breakdown, and complete 200-row order-detail table are separated into sections. The order-detail table is deliberately long enough to span multiple pages; its `<thead>` repeats on each page and each `<tr>` is kept intact. A PDF integration test parses the generated file and checks that the report has at least three pages and that the `Order ID` header appears on each page occupied by the long table. Generated PDFs and the database are local runtime artifacts and are excluded by `.gitignore`.
 
 ## Tests
 
@@ -110,17 +110,17 @@ Playwright prints an HTML report to PDF with A4 pages, repeating table headers, 
 pytest -q
 ```
 
-Tests cover health, seeding idempotency, aggregation, report creation/reuse/force, record lookup, unknown IDs, and file download. PDF integration tests require the Chromium browser installed with Playwright.
+Tests cover health, seeding idempotency, aggregation (including all 200 detail rows), report creation/reuse/force, record lookup, unknown IDs, file download, PDF page count, and repeated long-table headers. PDF integration tests require the Chromium browser installed with Playwright and use `pypdf` to inspect the generated PDF.
 
 ## Assignment checkpoint evidence
 
 - Stage 0: `GET /health` returns 200; install Chromium with `python -m playwright install chromium`.
 - Stage 1: `python seed.py` can be run twice and leaves exactly 200 rows.
 - Stage 2: four aggregation queries are documented above and centralized in `get_report_data()`.
-- Stage 3: `app/pdf.py` renders HTML through Playwright; the layout forces a clean second page and avoids splitting rows.
+- Stage 3: `app/pdf.py` renders the summary, product breakdown, and all 200 orders through Playwright. The order table spans multiple pages with a repeating `<thead>` and `break-inside: avoid` rows; the PDF test checks page count and repeated headers.
 - Stage 4: `POST /reports` creates a PDF on disk and returns an ID/link; metadata and file bytes are separate endpoints. Move rendering to a background worker when report generation becomes long-running or concurrent traffic makes request latency unacceptable.
 - Stage 5: repeated same-day POST requests reuse the same ID and PDF; `force: true` creates a new one.
-- Stage 6: this public repository contains source, tests, setup, SQL, and API proof commands. The required screenshot of page 1 must be captured from a locally generated PDF and added as `docs/report-page-1.png` before final hand-in; no screenshot is fabricated in this repository.
+- Stage 6: this public repository contains source, tests, setup, SQL, and API proof commands. The required screenshot of page 1 must still be captured from a locally generated PDF and added as `docs/report-page-1.png` before final hand-in; no screenshot is fabricated in this repository.
 
 ### POST → download proof (run locally)
 
