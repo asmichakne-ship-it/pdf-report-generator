@@ -6,7 +6,7 @@ from app.database import get_connection
 
 
 def get_report_data() -> dict:
-    """Return all report aggregates from one consistent database read."""
+    """Return report aggregates and all detail rows from one database read."""
     connection = get_connection()
     try:
         totals = dict(connection.execute(
@@ -59,12 +59,22 @@ def get_report_data() -> dict:
             """
         ).fetchall()]
 
+        # Keep every source order for the deliberately long, paginated PDF table.
+        orders = [dict(row) for row in connection.execute(
+            """
+            SELECT id, customer, product, amount, created_at
+            FROM orders
+            ORDER BY created_at DESC, id DESC
+            """
+        ).fetchall()]
+
         return {
             "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "totals": totals,
             "top_products": top_products,
             "daily": daily,
             "product_breakdown": product_breakdown,
+            "orders": orders,
         }
     finally:
         connection.close()
