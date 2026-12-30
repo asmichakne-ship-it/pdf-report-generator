@@ -16,8 +16,9 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(database, "DATABASE_PATH", db_path)
     monkeypatch.setattr(database, "REPORTS_DIR", reports_path)
     # Keep the PDF renderer's directory aligned with the isolated test directory.
-    from app import pdf
+    from app import pdf, main
     monkeypatch.setattr(pdf, "REPORTS_DIR", reports_path)
+    monkeypatch.setattr(main, "REPORTS_DIR", reports_path)
     database.initialize_database()
     seed_orders()
     with TestClient(app) as test_client:
@@ -50,7 +51,7 @@ def test_report_aggregations(client):
 
 def test_create_reuse_force_and_download(client):
     first = client.post("/reports")
-    assert first.status_code == 200 or first.status_code == 201
+    assert first.status_code == 201
     first_data = first.json()
     assert first_data["reused"] is False
 
@@ -65,7 +66,7 @@ def test_create_reuse_force_and_download(client):
     assert download.content.startswith(b"%PDF")
 
     forced = client.post("/reports", json={"force": True})
-    assert forced.status_code == 200 or forced.status_code == 201
+    assert forced.status_code == 201
     assert forced.json()["id"] != first_data["id"]
 
 
