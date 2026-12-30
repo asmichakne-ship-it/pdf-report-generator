@@ -27,6 +27,12 @@ def build_report_html(data: dict) -> str:
         f"<td>{_money(row['revenue'])}</td><td>{_money(row['average_order_value'])}</td></tr>"
         for row in data["product_breakdown"]
     )
+    order_rows = "".join(
+        f"<tr><td>{row['id']}</td><td>{escape(row['customer'])}</td>"
+        f"<td>{escape(row['product'])}</td><td>{_money(row['amount'])}</td>"
+        f"<td>{escape(row['created_at'])}</td></tr>"
+        for row in data["orders"]
+    )
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Shop Performance Report</title>
 <style>
@@ -45,8 +51,10 @@ table {{ width: 100%; border-collapse: collapse; margin-top: 8px; }}
 thead {{ display: table-header-group; }}
 tr {{ break-inside: avoid; page-break-inside: avoid; }}
 th {{ background: #172b4d; color: white; text-align: left; }}
-th, td {{ padding: 8px 9px; border-bottom: 1px solid #dce2ed; }}
+th, td {{ padding: 7px 8px; border-bottom: 1px solid #dce2ed; }}
 tbody tr:nth-child(even) {{ background: #f6f8fb; }}
+.orders-table {{ font-size: 8pt; }}
+.orders-table th, .orders-table td {{ padding: 5px 6px; }}
 .page-break {{ break-before: page; page-break-before: always; }}
 footer {{ position: fixed; bottom: -12mm; left: 0; right: 0; color: #7b8495; font-size: 8pt; }}
 </style></head><body>
@@ -66,6 +74,10 @@ footer {{ position: fixed; bottom: -12mm; left: 0; right: 0; color: #7b8495; fon
 <p class="muted">Revenue and average order value by product across the complete seeded dataset.</p>
 <table><thead><tr><th>Product</th><th>Orders</th><th>Revenue</th><th>Average order</th></tr></thead><tbody>{breakdown_rows}</tbody></table>
 <h2>Methodology</h2><p>Metrics are calculated directly from the SQLite <code>orders</code> table. Revenue is the sum of order amounts. Product rankings are sorted by revenue descending. Daily activity covers today and the previous six calendar days.</p></section>
+<section class="page-break"><div class="eyebrow">Source data · {len(data['orders'])} records</div>
+<h1>All orders</h1><p class="muted">Every order in the source dataset. Column headings repeat on each printed page, and each row is kept together across page breaks.</p>
+<table class="orders-table"><thead><tr><th>Order ID</th><th>Customer</th><th>Product</th><th>Amount</th><th>Created (UTC)</th></tr></thead>
+<tbody>{order_rows}</tbody></table></section>
 <footer>PDF Report Generator · FlyRank Backend Track · A8</footer>
 </body></html>"""
 
