@@ -1,13 +1,11 @@
 from __future__ import annotations
 
-import os
-import sqlite3
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
 from app.database import REPORTS_DIR, get_connection, initialize_database
@@ -43,7 +41,7 @@ def create_report(payload: GenerateReportRequest | None = None):
     destination = REPORTS_DIR / f"{report_id}.pdf"
     try:
         # Acquire the SQLite write reservation before checking today's report.
-        # This makes the check + insert a single-writer critical section.
+        # This makes the check + create critical section safe from duplicate POSTs.
         connection.execute("BEGIN IMMEDIATE")
         today = _utc_now().date().isoformat()
         if not force:
@@ -55,12 +53,15 @@ def create_report(payload: GenerateReportRequest | None = None):
                 existing_path = Path(existing["path"])
                 if existing_path.is_file():
                     connection.commit()
-                    return {
-                        "id": existing["id"],
-                        "file": f"/reports/{existing['id']}/file",
-                        "created_at": existing["created_at"],
-                        "reused": True,
-                    }
+                    return JSONResponse(
+                        status_code=200,
+                        content={
+                            "id": existing["id"],
+                            "file": f"/reports/{existing['id']}/file",
+                            "created_at": existing["created_at"],
+                            "reused": True,
+                        },
+                    )
                 # A missing artifact should not permanently block regeneration.
                 connection.execute("DELETE FROM reports WHERE id = ?", (existing["id"],))
 
@@ -72,12 +73,15 @@ def create_report(payload: GenerateReportRequest | None = None):
             (report_id, str(destination), created_at),
         )
         connection.commit()
-        return {
-            "id": report_id,
-            "file": f"/reports/{report_id}/file",
-            "created_at": created_at,
-            "reused": False,
-        }
+        return JSONResponse(
+            status_code=201,
+            content={
+                "id": report_id,
+                "file": f"/reports/{report_id}/file",
+                "created_at": created_at,
+                "reused": False,
+            },
+        )
     except Exception:
         connection.rollback()
         if destination.exists():
